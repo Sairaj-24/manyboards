@@ -1,6 +1,6 @@
 import pytest
 
-from manyboards.sampling import pick_greedy, softmax
+from manyboards.sampling import apply_temperature, pick_greedy, softmax
 
 
 def test_probabilities_add_up_to_one():
@@ -50,3 +50,29 @@ def test_greedy_gives_same_pick_with_scores_or_probabilities():
 
 def test_greedy_picks_the_first_one_on_a_tie():
     assert pick_greedy([1.0, 7.0, 7.0]) == 1
+
+
+def test_temperature_one_changes_nothing():
+    assert apply_temperature([5.1, 3.2, 0.4], 1.0) == [5.1, 3.2, 0.4]
+
+
+def test_low_temperature_makes_the_top_token_more_likely():
+    scores = [5.1, 3.2, 0.4]
+    assert softmax(apply_temperature(scores, 0.5))[0] > softmax(scores)[0]
+
+
+def test_high_temperature_makes_the_top_token_less_likely():
+    scores = [5.1, 3.2, 0.4]
+    assert softmax(apply_temperature(scores, 2.0))[0] < softmax(scores)[0]
+
+
+def test_temperature_never_changes_the_greedy_pick():
+    scores = [0.4, 5.1, 3.2]
+    for temperature in (0.1, 1.0, 10.0):
+        assert pick_greedy(apply_temperature(scores, temperature)) == 1
+
+
+@pytest.mark.parametrize("temperature", [0.0, -1.0])
+def test_zero_or_negative_temperature_raises_an_error(temperature):
+    with pytest.raises(ValueError):
+        apply_temperature([5.1, 3.2, 0.4], temperature)
