@@ -1,6 +1,6 @@
 import pytest
 
-from manyboards.sampling import softmax
+from manyboards.sampling import pick_greedy, softmax
 
 
 def test_probabilities_add_up_to_one():
@@ -33,3 +33,20 @@ def test_very_negative_scores_do_not_crash():
 def test_empty_scores_raise_an_error():
     with pytest.raises(ValueError):
         softmax([])
+
+
+def test_greedy_returns_position_of_highest_score():
+    assert pick_greedy([0.4, 5.1, 3.2]) == 1
+
+
+def test_greedy_works_when_all_scores_are_negative():
+    assert pick_greedy([-3.0, -1.0, -2.0]) == 1
+
+
+def test_greedy_gives_same_pick_with_scores_or_probabilities():
+    scores = [0.4, 5.1, 3.2]
+    assert pick_greedy(scores) == pick_greedy(softmax(scores))
+
+
+def test_greedy_picks_the_first_one_on_a_tie():
+    assert pick_greedy([1.0, 7.0, 7.0]) == 1
