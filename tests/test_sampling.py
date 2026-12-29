@@ -22,7 +22,14 @@ def test_equal_scores_give_equal_probabilities():
     assert softmax([2.0, 2.0]) == pytest.approx([0.5, 0.5])
 
 
-@pytest.mark.xfail(strict=True, reason="math.exp overflows for large scores; fixed in a later step")
 def test_large_scores_do_not_crash():
-    probs = softmax([1000.0, 1000.0])
-    assert probs == pytest.approx([0.5, 0.5])
+    assert softmax([1000.0, 999.0]) == pytest.approx(softmax([10.0, 9.0]))
+
+
+def test_very_negative_scores_do_not_crash():
+    assert softmax([-1000.0, -1001.0]) == pytest.approx(softmax([10.0, 9.0]))
+
+
+def test_empty_scores_raise_an_error():
+    with pytest.raises(ValueError):
+        softmax([])
