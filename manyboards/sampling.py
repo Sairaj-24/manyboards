@@ -1,4 +1,5 @@
 import math
+import random
 
 
 def softmax(scores: list[float]) -> list[float]:
@@ -19,3 +20,22 @@ def apply_temperature(scores: list[float], temperature: float) -> list[float]:
     if temperature <= 0:
         raise ValueError("temperature must be above 0; use pick_greedy for 0")
     return [s / temperature for s in scores]
+
+
+def pick_random(probs: list[float], rng: random.Random) -> int:
+    """Pick a position at random, where a higher probability wins more often."""
+    point = rng.random()
+    covered = 0.0
+    for position, prob in enumerate(probs):
+        covered += prob
+        if point < covered:
+            return position
+    return pick_greedy(probs)  # rounding can leave the total just below 1
+
+
+def sample(scores: list[float], temperature: float, rng: random.Random) -> int:
+    """Choose the next token. Temperature 0 always takes the highest score."""
+    if temperature == 0:
+        return pick_greedy(scores)
+    probs = softmax(apply_temperature(scores, temperature))
+    return pick_random(probs, rng)

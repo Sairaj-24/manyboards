@@ -1,6 +1,14 @@
+import random
+
 import pytest
 
-from manyboards.sampling import apply_temperature, pick_greedy, softmax
+from manyboards.sampling import (
+    apply_temperature,
+    pick_greedy,
+    pick_random,
+    sample,
+    softmax,
+)
 
 
 def test_probabilities_add_up_to_one():
@@ -76,3 +84,50 @@ def test_temperature_never_changes_the_greedy_pick():
 def test_zero_or_negative_temperature_raises_an_error(temperature):
     with pytest.raises(ValueError):
         apply_temperature([5.1, 3.2, 0.4], temperature)
+
+
+class FixedPoint:
+    """Stands in for the random generator and always returns the same point."""
+
+    def __init__(self, point):
+        self.point = point
+
+    def random(self):
+        return self.point
+
+
+@pytest.mark.parametrize("point, position", [(0.50, 0), (0.90, 1), (0.995, 2)])
+def test_random_pick_returns_the_owner_of_the_point(point, position):
+    probs = softmax([5.1, 3.2, 0.4])
+    assert pick_random(probs, FixedPoint(point)) == position
+
+
+def test_random_pick_is_safe_when_rounding_leaves_a_gap():
+    assert pick_random([0.6, 0.3999, 0.0], FixedPoint(0.99999)) == 0
+
+
+def test_sample_at_temperature_zero_is_greedy():
+    rng = random.Random(0)
+    assert all(sample([0.4, 5.1, 3.2], 0, rng) == 1 for _ in range(100))
+
+
+def test_sample_follows_the_probabilities():
+    scores = [5.1, 3.2, 0.4]
+    rng = random.Random(0)
+    picks = [sample(scores, 1.0, rng) for _ in range(10_000)]
+    shares = [picks.count(position) / len(picks) for position in range(3)]
+    assert shares == pytest.approx(softmax(scores), abs=0.02)
+
+
+def test_sample_with_the_same_seed_repeats_its_picks():
+    first, second = random.Random(42), random.Random(42)
+    scores = [2.0, 1.9, 1.8]
+    assert [sample(scores, 1.0, first) for _ in range(50)] == [
+        sample(scores, 1.0, second) for _ in range(50)
+    ]
+
+
+def test_sample_never_picks_a_blocked_token():
+    rng = random.Random(0)
+    scores = [float("-inf"), 1.0, float("-inf")]
+    assert all(sample(scores, 2.0, rng) == 1 for _ in range(1000))
